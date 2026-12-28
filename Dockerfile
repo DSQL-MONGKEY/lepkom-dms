@@ -1,73 +1,52 @@
-# ============================================
-# Stage 1: Install dependencies
-# ============================================
+# syntax=docker/dockerfile:1.7
 
-ARG NODE_VERSION=22-slim
-
-FROM node:${NODE_VERSION} AS dependencies
-
+FROM oven/bun:1.4 AS deps
 WORKDIR /app
+COPY package.json bun.lock ./
+COPY prisma ./prisma
+COPY prisma.config.ts ./
+RUN bun install --frozen-lockfile
 
-# Install bun to use bun.lock for dependency resolution
-RUN npm install -g bun
-
-# Copy package-related files to leverage Docker cache
-COPY package.json bun.lock* ./
-
-# Install dependencies with frozen lockfile for reproducible builds
-RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --no-save --frozen-lockfile
-
-# ============================================
-# Stage 2: Build the Next.js application
-# ============================================
-
-FROM node:${NODE_VERSION} AS builder
-
+FROM oven/bun:1.4 AS builder
 WORKDIR /app
-
-COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-
-# Build-time env vars — override these with --build-arg or in compose.yml
-ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-ARG NEXT_PUBLIC_CLERK_SIGN_IN_URL=/auth/sign-in
-ARG NEXT_PUBLIC_CLERK_SIGN_UP_URL=/auth/sign-up
 ARG NEXT_PUBLIC_SENTRY_DISABLED=true
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    JWT_SECRET=build-time-placeholder-secret-at-least-32-characters \
+    S3_ENDPOINT=http://localhost:9000 \
+    S3_PUBLIC_ENDPOINT=http://localhost:9000 \
+    S3_BUCKET=build \
+    S3_ACCESS_KEY=build \
+    S3_SECRET_KEY=build \
+    GOTENBERG_URL=http://localhost:3001 \
+    NEXT_PUBLIC_SENTRY_DISABLED=${NEXT_PUBLIC_SENTRY_DISABLED} \
+    BUILD_STANDALONE=true \
+    NEXT_TELEMETRY_DISABLED=1
+RUN bunx prisma generate && bun run build
 
-ENV BUILD_STANDALONE=true
-
-RUN npm run build
-
-# ============================================
-# Stage 3: Production runner
-# ============================================
-
-FROM node:${NODE_VERSION} AS runner
-
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-ENV NEXT_TELEMETRY_DISABLED=1
-
-# Copy public assets
-COPY --from=builder --chown=node:node /app/public ./public
-
-# Create .next dir with correct permissions for prerender cache
-RUN mkdir .next && chown node:node .next
-
-# Copy standalone output and static files
-COPY --from=builder --chown=node:node /app/.next/standalone ./
-COPY --from=builder --chown=node:node /app/.next/static ./.next/static
-
-# Run as non-root user
-USER node
-
+ENV NODE_ENV=production \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    NEXT_TELEMETRY_DISABLED=1
+RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+USER nextjs
 EXPOSE 3000
-
 CMD ["node", "server.js"]
+
+FROM node:22-bookworm-slim AS worker
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json bun.lock tsconfig.json prisma.config.ts ./
+COPY prisma ./prisma
+COPY scripts ./scripts
+COPY src ./src
+COPY --from=builder /app/src/generated ./src/generated
+CMD ["./node_modules/.bin/tsx", "src/worker/index.ts"]

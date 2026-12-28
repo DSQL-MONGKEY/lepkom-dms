@@ -1,264 +1,138 @@
-<h1 align="center">Admin Dashboard Template with Next.js &amp; Shadcn UI</h1>
+# LepKom DMS
 
-<div align="center">Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript</div>
+Document Management System untuk **Lembaga Pengembangan dan Komputerisasi (LepKom)**. Aplikasi ini mengelola modul kursus dari tahun 2014 hingga seterusnya, dengan versioning permanen, ruang revisi kolaboratif, approval berjenjang, dan berbagi dokumen ke publik.
 
-<div align="center">
-  <a href="https://dub.sh/shadcn-dashboard"><strong>View Demo</strong></a>
-</div>
+## Fitur utama
 
-<br />
+- **Repositori modul** — identitas modul jangka panjang, versi terbit yang immutable, penanda versi aktif, riwayat semua versi, dan impor arsip lama.
+- **Grafik rilis ala Git** — riwayat versi tampil sebagai commit di git log vertikal; setiap revisi berjalan adalah merge request bernomor (`!1`, `!2`, …) dengan branch `revisi/<tahun>`, checks, dan status digabung/ditutup.
+- **Merge request** — satu MR terbuka per modul, anggota dengan peran berbeda, item pekerjaan per bab/reviewer/auditor, assignee, tenggat, progres, serta daftar commit dari submission yang disetujui.
+- **Submission & approval** — setiap upload menjadi versi baru yang tidak menimpa file lama; staff non-pengunggah menyetujui atau meminta revisi dengan catatan. Self-approval ditolak.
+- **Finalisasi & publish** — kandidat rilis diunggah setelah semua item wajib disetujui. Publish membuat versi permanen baru dan menandainya aktif.
+- **Preview PDF otomatis** — DOCX dikonversi async menjadi PDF oleh worker + Gotenberg; file asli tetap menjadi acuan resmi.
+- **Share publik** — link read-only yang dapat dipin ke versi tertentu atau selalu mengikuti versi aktif, dapat dicabut, diberi masa berlaku, dan diatur izin unduhnya.
+- **Auth internal** — undangan admin, password Argon2id, JWT akses berumur pendek di memori, sesi refresh HttpOnly yang tersimpan di database, reset password, dan pencabutan sesi.
+- **Audit log** — jejak aksi penting: publish, approval, perubahan akses, share, dan login-related actions.
 
-<div align="center">
-  <img src="/public/shadcn-dashboard.png" alt="Shadcn Dashboard Cover" style="max-width: 100%; border-radius: 8px;" />
-</div>
+## Stack
 
-<br />
+Next.js 16 (App Router) · React 19 · TypeScript 7 · Tailwind CSS v4 · shadcn/ui (Base UI) · TanStack Query/Form · Prisma 7 + PostgreSQL 17 · RustFS (S3-compatible) · Gotenberg (LibreOffice) · Docker Compose · Caddy di produksi.
 
-<p align="center">
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/stargazers"><img src="https://img.shields.io/github/stars/Kiranism/next-shadcn-dashboard-starter?style=social" alt="GitHub stars" /></a>
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/network/members"><img src="https://img.shields.io/github/forks/Kiranism/next-shadcn-dashboard-starter?style=social" alt="Forks" /></a>
-  <a href="https://github.com/Kiranism/next-shadcn-dashboard-starter/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Kiranism/next-shadcn-dashboard-starter" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js" />
-  <a href="https://go.clerk.com/ILdYhn7"><img src="https://img.shields.io/badge/Sponsored_by-Clerk-6C47FF?style=flat-square&logo=clerk" alt="Sponsored by Clerk" /></a>
-</p>
+> **Catatan RustFS:** MinIO Community menghentikan rilis image dan image Docker Hub-nya sudah tidak tersedia. Karena itu storage S3-compatible yang dipakai adalah [RustFS](https://rustfs.com) (Apache 2.0). Aplikasi hanya memakai API S3 standar, sehingga backend S3 lain tetap dapat dipakai.
 
-## Overview
+## Menjalankan development
 
-A free, open source (MIT) admin dashboard starter built with Next.js 16, shadcn/ui on Base UI primitives, TypeScript, and Tailwind CSS v4.
-
-Every feature is a working, production-ready implementation, not static demo UI. Tables search, filter, sort, and paginate for real. Forms validate and mutate with cache invalidation.
-Auth, organizations, and billing function end-to-end.
-
-Clone it, strip what you don't need with the built-in cleanup script, and start building on patterns you'd write yourself. It works well as a base for SaaS apps, internal tools, and admin panels.
-
-### Why This Template
-
-Most dashboard templates are static demo boilerplates: screens that look finished but need rebuilding the moment you wire in real data. This starter takes the opposite approach:
-
-- **Everything actually works.** Data tables run end-to-end: server prefetch, client-side React Query cache, and URL-synced search, filtering, sorting, and pagination via nuqs. Forms are built from reusable, composable fields with Zod validation, including advanced patterns like multi-step and dialog/sheet forms, with real create/update mutations and cache invalidation on success.
-- **Industry-standard implementations.** The data layer follows the official TanStack Query SSR pattern (server prefetch + `HydrationBoundary` + `useSuspenseQuery`), typed end to end, organized in a feature-based structure with a clean API layer per feature. These are patterns you copy into production code as-is, not mockups you rebuild from scratch.
-- **Minimal by design.** Deliberately lean, with no bloated boilerplate, so you spend your time tweaking it to your use case, not deleting someone else's code. The built-in [cleanup script](#cleanup-script-start-minimal-in-60-seconds) strips any feature you don't need in under a minute.
-
-### Tech Stack
-
-- Framework - [Next.js 16](https://nextjs.org/16)
-- Language - [TypeScript](https://www.typescriptlang.org)
-- Auth - [Clerk](https://go.clerk.com/ILdYhn7)
-- Error tracking - [Sentry](https://sentry.io/for/nextjs/?utm_source=github&utm_medium=paid-community&utm_campaign=general-fy26q2-nextjs&utm_content=github-banner-project-tryfree)
-- Styling - [Tailwind CSS v4](https://tailwindcss.com)
-- Components - [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com) primitives
-- Charts - [Recharts](https://recharts.org) • [Evil Charts](https://evilcharts.com/)
-- Schema validation - [Zod](https://zod.dev)
-- Data fetching - [TanStack React Query](https://tanstack.com/query)
-- State management - [Zustand](https://zustand-demo.pmnd.rs)
-- Search param state - [Nuqs](https://nuqs.47ng.com/)
-- Tables - [TanStack Data Tables](https://ui.shadcn.com/docs/components/data-table) • [Dice Table](https://diceui.com/docs/components/data-table)
-- Forms - [TanStack Form](https://tanstack.com/form) + [Zod](https://zod.dev)
-- Command+K interface - [kbar](https://kbar.vercel.app/)
-- Linter / Formatter - [OxLint](https://oxc.rs/docs/guide/usage/linter) • [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)
-- Pre-commit hooks - [Husky](https://typicode.github.io/husky/)
-- Themes - [tweakcn](https://tweakcn.com/)
-
-_Looking for a TanStack Start version? Here's the [repo](https://git.new/tanstack-start-dashboard)._
-
-## Features
-
-- Pre-built dashboard layout with sidebar, header, and content area
-- Analytics overview page with cards and charts
-- Data tables with React Query prefetch, client-side cache, search, filter, and pagination
-- Authentication and user management through Clerk
-- Multi-tenant workspaces using Clerk Organizations (create, switch, manage teams)
-- Billing and subscriptions via Clerk Billing for B2B, with plan management and feature gating
-- Client-side RBAC navigation that filters menu items by organization, permissions, and roles
-- Infobar component for tips, status messages, or contextual notes on any page
-- shadcn/ui components on Base UI primitives, styled with Tailwind CSS
-- Six-plus themes with a theme switcher
-- Feature-based folder structure
-- A starting point for SaaS dashboards, internal tools, and client admin panels
-
-## Use Cases
-
-A few things you can build with it:
-
-- SaaS admin dashboards
-- Internal tools and operations panels
-- Analytics dashboards
-- Client project admin panels
-- A boilerplate for new Next.js shadcn projects
-
-## Pages
-
-| Page                                                                                                                                                                  | Notes                                                                                                                                                                                |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Signup / Signin](https://go.clerk.com/ILdYhn7)                                                                                                                       | Auth handled by Clerk, with passwordless sign-in, social logins, and enterprise SSO. |
-| [Dashboard Overview](https://shadcn-dashboard.kiranism.dev/dashboard)                                                                                                 | Cards and Recharts graphs. Parallel routes give each section its own loading and error state.                                                                                       |
-| [Product List (Table)](https://shadcn-dashboard.kiranism.dev/dashboard/product)                                                                                       | TanStack Table plus React Query (server prefetch, client cache) with nuqs URL state for search, filter, and pagination. `shallow: true` keeps interactions on the client.           |
-| [Create Product Form](https://shadcn-dashboard.kiranism.dev/dashboard/product/new)                                                                                    | TanStack Form and Zod with `useMutation` for create and update. Cache is invalidated on success.                                                                                    |
-| [Users (Table)](https://shadcn-dashboard.kiranism.dev/dashboard/users)                                                                                                | Same setup as Products: React Query with nuqs, server prefetch, and client-side pagination and filtering.                                                                           |
-| [React Query Demo](https://shadcn-dashboard.kiranism.dev/dashboard/react-query)                                                                                       | A Pokemon API example showing the server prefetch, `HydrationBoundary`, and `useSuspenseQuery` pattern with client-side cache. |
-| [Profile](https://shadcn-dashboard.kiranism.dev/dashboard/profile)                                                                                                   | Clerk's account management UI for profile and security settings. |
-| [Kanban Board](https://shadcn-dashboard.kiranism.dev/dashboard/kanban)                                                                                                | Drag-and-drop task board built with dnd-kit and Zustand. Column sorting, priority badges, assignees, and due dates. |
-| [Chat](https://shadcn-dashboard.kiranism.dev/dashboard/chat)                                                                                                          | Messaging UI with a conversation list, message bubbles, quick replies, attachments, and an auto-reply demo. Multi-panel layout that works on mobile. |
-| [AI Chat](https://shadcn-dashboard.kiranism.dev/dashboard/ai-chat)                                                                                                    | Scripted AI chat that streams a predefined conversation through the real `useChat` lifecycle — no model, API route, or key. Built with the shadcn chat components (MessageScroller, Bubble, Marker). |
-| [Notifications](https://shadcn-dashboard.kiranism.dev/dashboard/notifications)                                                                                        | Notification center with a header badge, popover preview, and a full page with All / Unread / Read tabs. Includes mark-as-read and mark-all-as-read. |
-| [Settings](https://shadcn-dashboard.kiranism.dev/dashboard/settings)                                                                                                  | Settings with Profile, Account, Appearance and Notifications pages. Built on the form system with async username check, live theme and mode cards, and a danger zone with typed confirmation. |
-| [Error & Empty States](https://shadcn-dashboard.kiranism.dev/dashboard/elements/states)                                                                               | 404 (inside the dashboard and site-wide), error page with retry and error ID, 403, maintenance, and empty states, all built on shadcn’s Empty component. |
-| [Workspaces](https://shadcn-dashboard.kiranism.dev/dashboard/workspaces)                                                                                              | Organization management using Clerk's `<OrganizationList />`. View, create, and switch between organizations. |
-| [Team Management](https://shadcn-dashboard.kiranism.dev/dashboard/workspaces/team)                                                                                    | Team management using Clerk's `<OrganizationProfile />`. Manage members, roles, permissions, security, and org details. Needs an active organization. |
-| [Billing & Plans](https://shadcn-dashboard.kiranism.dev/dashboard/billing)                                                                                            | Billing page using Clerk's `<PricingTable />`. View plans, subscribe, and manage subscriptions. Needs an active organization. |
-| [Exclusive Page](https://shadcn-dashboard.kiranism.dev/dashboard/exclusive)                                                                                           | Plan-based access control with Clerk's `<Show>`. Only available to organizations on the Pro plan, with a fallback UI for everyone else. |
-| [Not Found](https://shadcn-dashboard.kiranism.dev/dashboard/notfound)                                                                                                 | A root-level not-found page.                                                                                                                                                        |
-| [Global Error](https://sentry.io/for/nextjs/?utm_source=github&utm_medium=paid-community&utm_campaign=general-fy26q2-nextjs&utm_content=github-banner-project-tryfree) | A shared error page wired to Sentry for logging, reports, and session replay. |
-
-## Folder Structure
-
-```plaintext
-src/
-├── app/                           # Next.js App Router directory
-│   ├── auth/                      # Auth pages (sign-in, sign-up)
-│   ├── dashboard/                 # Dashboard route group
-│   │   ├── overview/              # Analytics with parallel routes
-│   │   ├── product/               # Product CRUD pages (React Query)
-│   │   ├── users/                 # Users table (React Query + nuqs)
-│   │   ├── react-query/           # React Query demo page
-│   │   ├── kanban/                # Task board page
-│   │   ├── chat/                  # Messaging page
-│   │   ├── ai-chat/               # AI chat streaming demo
-│   │   ├── notifications/         # Notifications page
-│   │   ├── settings/              # Settings pages
-│   │   ├── workspaces/            # Org management & teams
-│   │   ├── billing/               # Billing & plans
-│   │   ├── profile/               # User profile
-│   │   └── exclusive/             # Plan-gated page
-│   └── api/                       # API routes
-│
-├── components/                    # Shared components
-│   ├── ui/                        # UI primitives (buttons, inputs, dialogs, etc.)
-│   ├── layout/                    # Layout components (header, sidebar, etc.)
-│   ├── themes/                    # Theme system (selector, mode toggle, config)
-│   └── kbar/                      # Command+K interface
-│
-├── features/                      # Feature-based modules
-│   ├── overview/                  # Dashboard analytics (charts, cards)
-│   ├── products/                  # Product listing, form, tables (React Query)
-│   ├── users/                     # User management table (React Query)
-│   ├── react-query-demo/          # React Query demo (Pokemon API)
-│   ├── kanban/                    # Drag-drop task board
-│   ├── chat/                      # Messaging (conversations, bubbles, composer)
-│   ├── ai-chat/                   # Scripted useChat streaming demo (shadcn chat UI)
-│   ├── notifications/             # Notification center & store
-│   ├── settings/                  # Settings forms (demo data)
-│   ├── auth/                      # Auth components
-│   └── profile/                   # Profile form schemas
-│
-├── lib/                           # Core utilities (query-client, searchparams, etc.)
-├── hooks/                         # Custom hooks
-├── config/                        # Navigation, infobar, data table config
-├── constants/                     # Mock data
-├── styles/                        # Global CSS & theme files
-│   └── themes/                    # Individual theme CSS files
-└── types/                         # TypeScript types
-```
-
-## Getting Started
-
-> [!NOTE]
-> This starter uses Next.js 16 (App Router) with React 19 and shadcn/ui. To run it locally:
-
-Clone the repo:
-
-```
-git clone https://github.com/Kiranism/next-shadcn-dashboard-starter.git
-```
-
-- `bun install`
-- Copy the example env file: `cp env.example.txt .env.local`
-- Fill in the required variables in `.env.local`
-- `bun run dev`
-
-##### Environment variables
-
-See `env.example.txt` for the variables you need. They cover authentication and error tracking.
-
-##### Clerk setup
-
-For setting up Clerk auth (including organizations, workspaces, and teams), see [clerk_setup.md](./docs/clerk_setup.md).
-
-The app should now be running at http://localhost:3000.
-
-> [!WARNING]
-> After cloning or forking, be careful when pulling the latest changes. Updates can cause merge conflicts.
-
----
-
-## Cleanup Script: Start Minimal in 60 Seconds
-
-Most starters make you hand-delete demo pages and rip out dependencies. This one ships with a cleanup script that removes the optional features you don't need (folders, files, dependencies, docs, and env entries), leaving a minimal base to build on. Run `--list` to see what's removable:
+Prasyarat: Docker + Docker Compose. Tidak perlu memasang PostgreSQL, Node, atau tools lain di host.
 
 ```bash
-bun run cleanup --interactive    # interactive mode
-bun run cleanup --list           # see available features
-bun run cleanup --dry-run chat   # preview before removing
-bun run cleanup kanban chat      # remove specific features
+cp .env.example .env
+# Ganti JWT_SECRET, S3_ACCESS_KEY/S3_SECRET_KEY, dan password database.
+# Untuk development lokal nilai default di .env.example sudah bisa dipakai.
+
+docker compose up -d --build
 ```
 
-Run `bun run cleanup --help` for all options (with npm, pass flags after `--`: `npm run cleanup -- --list`). The replacement files it writes live in `scripts/cleanup-templates/` as real, typechecked code. When you're done, delete `scripts/cleanup.js`, `scripts/cleanup-templates/`, and the `cleanup` entry in `package.json`.
+Buat admin pertama (tanpa password default; perintah mencetak tautan undangan sekali pakai):
 
-## FAQ
+```bash
+docker compose exec app bun run db:bootstrap-admin
+```
 
-**Is it production ready?**
-Yes. Every feature is a complete, working implementation: authentication, CRUD flows, table search/filter/sort/pagination, and form validation with mutations all function end-to-end. It's a starting point for real applications, not a visual mockup.
+Buka tautan undangan yang tercetak, atur password, lalu masuk di <http://localhost:3100>.
 
-**How is this different from other dashboard templates?**
-Most dashboard templates are static demo boilerplates: screens that look finished but need rebuilding once you wire in real data. Here the tables, forms, auth, organizations, and billing all work end-to-end, the implementations follow official TanStack and Next.js patterns, and a cleanup script keeps the base minimal so you tweak it to your use case instead of deleting code.
+| Service | URL / port host | Keterangan |
+| --- | --- | --- |
+| Aplikasi | <http://localhost:3100> | Next.js dev server di dalam container |
+| PostgreSQL | `localhost:55432` | user `lepkom`, database `lepkom_dms` |
+| RustFS S3 API | `http://localhost:9000` | dipakai browser untuk presigned upload |
+| RustFS Console | <http://localhost:9001> | kredensial dari `S3_ACCESS_KEY` / `S3_SECRET_KEY` |
+| Gotenberg | `http://localhost:3101` | konversi dokumen ke PDF |
+| Mailpit | <http://localhost:8025> | menangkap email undangan/reset; SMTP di port 1025 |
 
-**Is it free for commercial use?**
-Yes. MIT-licensed and free for both personal and commercial projects: no paid tier, no license keys.
+Port 3100/3101 dipakai agar tidak bertabrakan dengan dev server lain di port 3000/3001. Ubah di `docker-compose.yml`, `.env`, dan `APP_URL` bila perlu.
 
-**Can I use it without Clerk?**
-Yes. Run `bun run cleanup clerk` to remove Clerk authentication (along with organizations and billing) and wire in your own auth solution.
+Untuk melihat log worker: `docker compose logs -f worker`. Untuk menghentikan: `docker compose down` (tambahkan `-v` untuk menghapus seluruh data lokal).
 
-**How do I remove demo pages or features I don't need?**
-Run `bun run cleanup --interactive` and pick what to strip, or `bun run cleanup --list` to see what can be removed.
+### Menjalankan tanpa Docker (opsional)
 
-**Does it support Next.js 16, React 19, and Tailwind CSS v4?**
-Yes. The template is built on Next.js 16 (App Router), React 19, and Tailwind CSS v4, with shadcn/ui on Base UI primitives, and is actively maintained to track new releases.
+Jika PostgreSQL, RustFS/MinIO, Gotenberg, dan Mailpit tersedia di host, jalankan `bun install`, sesuaikan `.env`, lalu `bun run db:deploy && bun run dev` dan `bun run worker` di terminal terpisah.
 
-**Can I use npm instead of Bun?**
-Yes. Bun is preferred, but npm works too, and the repo even ships both Node.js and Bun Dockerfiles for deployment.
+## Perintah penting
 
-**Does it work with AI coding assistants?**
-Yes. The repo ships AGENTS.md and CLAUDE.md with the project's conventions, plus a bundled Claude Code skill (`.claude/skills/kiranism-shadcn-dashboard`) that teaches agents how to add pages, tables, forms, and navigation the template way. Works with Claude Code, Cursor, and any tool that reads AGENTS.md.
+| Perintah | Fungsi |
+| --- | --- |
+| `bun run typecheck` | TypeScript strict check |
+| `bun run lint` | Oxlint + aturan desain shadcn + cek API deprecated |
+| `bun run test` | Unit test Vitest |
+| `bun run db:seed:e2e` | Seed akun uji E2E langsung ke database |
+| `bun run test:e2e` | Playwright E2E: alur revisi modul lengkap di browser |
+| `bun run build` | Build produksi |
+| `bun run db:migrate` | Buat/terapkan migrasi Prisma di development |
+| `bun run db:deploy` | Terapkan migrasi yang ada (dipakai di produksi) |
+| `bun run db:bootstrap-admin` | Buat admin pertama / tautan aktivasi |
+| `bun run worker` | Jalankan worker preview dokumen |
+| `./scripts/backup.sh` | Backup database + bucket (butuh `.env.production`) |
 
-**What data fetching pattern does it use?**
-TanStack React Query with the official SSR pattern: `queryClient.query()` prefetch on the server, `HydrationBoundary` with `dehydrate` for hydration, and `useSuspenseQuery` on the client, plus nuqs for URL-synced search-param state. Mutations invalidate the cache on success.
+## Alur kerja singkat
 
-**How do I deploy it?**
-Deploy to Vercel out of the box, or use the included Docker setups: a Node.js Dockerfile and a Bun Dockerfile, both using Next.js standalone output mode. See the [deployment guide](./docs/deployment.md).
+1. Staff membuat modul lalu mengimpor versi awal/arsip (tahun, ringkasan, file `.docx`/`.doc`/`.pdf`).
+2. Staff memulai **merge request** (`!1`, branch `revisi/2026`) dari versi aktif, menambahkan anggota dan item pekerjaan (mis. Bab 1, Reviewer, Auditor).
+3. Assignee mengunggah submission `.docx`/`.pdf`. Sistem menyimpan file immutable dan antrean preview PDF.
+4. Staff reviewer (bukan pengunggah) menyetujui atau meminta revisi. Item yang disetujui terkunci; lead dapat membukanya kembali.
+5. Setelah semua item wajib disetujui, lead mengunggah file final sebagai kandidat rilis lalu menekan **Merge & terbitkan vN**; commit hasil merge muncul di grafik dengan badge `!1 digabung`.
+6. Versi baru menjadi aktif, versi lama tetap di riwayat. Staff dapat membuat link publik yang dapat dicabut.
 
-## Deploy
+## E2E test & akun demo
 
-Deploy to Vercel out of the box, or use the included Docker setups: a Node.js Dockerfile and a Bun Dockerfile, both using Next.js standalone output mode. Full guide: [docs/deployment.md](./docs/deployment.md).
+Dengan stack Docker berjalan, jalankan:
 
-### Support
+```bash
+bun run test:e2e
+```
 
-If this template saved you some time, a star is appreciated. You can also [buy me a coffee](https://buymeacoffee.com/kiranism) if you'd like.
+Test Playwright akan membuat akun uji, membersihkan demo `E2E-*` sebelumnya, menjalankan alur lengkap (impor versi → workspace → submission → approval → publish → share publik), lalu **membiarkan data demo tersimpan** agar bisa dilihat di UI. URL hasil dan daftar akun dicetak di output.
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-yellow?style=flat-square&logo=buymeacoffee)](https://buymeacoffee.com/kiranism)
+Akun uji (password semua: `LepKomE2E123!`):
 
-<!--
+| Email | Role |
+| --- | --- |
+| `admin.e2e@lepkom.local` | ADMIN |
+| `lead.e2e@lepkom.local` | STAFF — lead workspace |
+| `reviewer.e2e@lepkom.local` | STAFF — reviewer |
+| `asisten.e2e@lepkom.local` | ASSISTANT |
 
-SEO keywords:
+Untuk seed akun saja tanpa menjalankan test: `bun run db:seed:e2e`. Detail skenario dan troubleshooting ada di [docs/testing.md](./docs/testing.md).
 
-open source admin dashboard, nextjs admin dashboard, nextjs dashboard template,
+## Struktur proyek
 
-shadcn ui dashboard, admin dashboard starter, next.js 16, typescript dashboard,
+```
+prisma/                  schema, migrasi, aturan unik parsial (satu aktif, satu workspace terbuka)
+src/app/                 route App Router: (auth), dashboard, s, api
+src/features/            komponen klien per fitur (auth, modules, workspaces, users, settings)
+src/server/              domain service, auth, storage, email, audit, akses
+src/lib/                 env, prisma client, api client, validation, label
+src/components/          UI shadcn + layout + komponen bersama
+src/worker/              worker konversi DOCX -> PDF
+docs/                    deployment/operasi, form, tema
+```
 
-dashboard ui template, nextjs shadcn admin panel, react admin dashboard,
+## Keamanan & batasan yang disengaja
 
-tailwind css admin dashboard, production ready admin dashboard template,
+- **Tidak ada auto-merge DOCX penuh.** Rilis pertama memakai upload file final manual + preview PDF; auto-assembly per bab dapat ditambahkan kemudian sebagai kandidat yang tetap diperiksa manusia.
+- File asli tidak pernah diedit di dalam aplikasi dan tidak pernah ditimpa. Versi terbit tidak dapat diubah.
+- Upload langsung ke object storage via presigned URL; tipe file dibatasi dan divalidasi (magic bytes + struktur OOXML untuk DOCX).
+- Link publik hanya membuka versi terbit, bukan workspace draft. Token link disimpan sebagai hash dan tidak dapat ditampilkan ulang.
+- Tidak ada pendaftaran publik. Akun nonaktif tidak dihapus agar jejak audit tetap utuh.
+- `.env` dan `.env.production` tidak boleh di-commit.
 
-free react admin dashboard, nextjs 16 dashboard starter, working crud dashboard
+## Produksi
 
--->
+Panduan lengkap ada di [docs/deployment.md](./docs/deployment.md): konfigurasi domain, `.env.production`, Caddy TLS, migrasi, bootstrap admin, backup/restore, dan upgrade.
 
+## Dokumentasi lain
+
+- [AGENTS.md](./AGENTS.md) — konvensi pengembangan dan arsitektur untuk kontributor/agen.
+- [docs/forms.md](./docs/forms.md) — sistem form TanStack Form.
+- [docs/themes.md](./docs/themes.md) — sistem tema.
+- [docs/deployment.md](./docs/deployment.md) — deployment VPS dan operasi.
+- [docs/testing.md](./docs/testing.md) — E2E Playwright, akun uji, dan data demo.

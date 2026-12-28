@@ -1,22 +1,24 @@
 # CLAUDE.md
 
-This is a Next.js 16 + shadcn/ui admin dashboard starter kit.
+LepKom DMS — Next.js 16 + Prisma 7 + PostgreSQL + S3-compatible (RustFS) + Gotenberg.
 
-## Key References
+## Wajib dibaca
 
-- **[AGENTS.md](./AGENTS.md)** — Full project overview, tech stack, structure, conventions, data fetching patterns, deployment
-- **[docs/forms.md](./docs/forms.md)** — Form system: TanStack Form + Zod, composable fields, validation, multi-step, sheet/dialog forms
-- **[docs/themes.md](./docs/themes.md)** — Theme system: OKLCH colors, adding themes, font config
-- **[docs/nav-rbac.md](./docs/nav-rbac.md)** — Navigation RBAC: access control, Clerk integration
-- **[docs/clerk_setup.md](./docs/clerk_setup.md)** — Clerk auth setup: organizations, billing, environment variables
-- **[docs/deployment.md](./docs/deployment.md)** — Deployment: Vercel, production environment variables, Docker
+- **[AGENTS.md](./AGENTS.md)** — arsitektur, auth internal, domain invariants, upload/preview, konvensi UI, deployment.
+- **[README.md](./README.md)** — cara menjalankan stack development dan ringkasan fitur.
+- **[docs/deployment.md](./docs/deployment.md)** — produksi VPS, backup/restore.
+- **[docs/testing.md](./docs/testing.md)** — Playwright E2E, akun uji, dan data demo.
+- **[docs/forms.md](./docs/forms.md)**, **[docs/themes.md](./docs/themes.md)** — sistem form dan tema.
 
-## Critical Conventions
+## Aturan kritis
 
-- **React Query** for all data fetching — `void queryClient.query(...).catch(noop)` on server (`prefetchQuery` is deprecated) + `useSuspenseQuery` on client (standard TanStack pattern), `useMutation` for forms, `HydrationBoundary` + `dehydrate` for hydration, `<Suspense fallback>` for streaming
-- **API layer** per feature (TanStack's Next.js example layout): `api/data.ts` is server-only data access (mock, ORM, or backend with token; the one file to swap), called by route handlers in `src/app/api/<name>/` and by server prefetches (`query({ ...entityQueries.list(f), queryFn: () => getEntities(f) })`); `api/service.ts` is browser `fetch` to `/api/<name>` via `apiClient`; `queries.ts` exports `entityQueries` (keys + `queryOptions`) and `entityMutations` (`mutationFn` only); components invalidate in `onSettled`; only `data.ts` imports mock APIs
-- **nuqs** for URL search params — `searchParamsCache` on server, `useQueryStates` on client, use `getSortingStateParser` for sort (same parser as `useDataTable`)
-- **Icons** — only import from `@/components/icons`, never from `@tabler/icons-react` directly
-- **Forms** — `useAppForm` from `@/lib/form` (TanStack `createFormHook`) + `form.AppField` rendering the field components in `@/components/forms/fields` (`field.TextField`, `field.SelectField`, …); each component is the shadcn TanStack Form doc anatomy; raw `form.Field` for one-off custom fields; form-level Zod `onSubmit` validators
-- **Page headers** — use `PageContainer` props (`pageTitle`, `pageDescription`, `pageHeaderAction`), never import `<Heading>` manually
-- **Formatting** — single quotes, JSX single quotes, no trailing comma, 2-space indent
+- **Auth internal, bukan Clerk.** Server page: `requirePageUser()`; API: `requireApiUser()` + cek role/akses. Access JWT hanya di memori browser; refresh token opaque di cookie HttpOnly; role selalu dari DB.
+- **Prisma**: generated client di `src/generated/prisma` (gitignored). Perubahan schema lewat `prisma migrate dev`, jangan `db push`. Partial unique index (satu versi aktif, satu workspace OPEN) wajib dipertahankan.
+- **Transisi domain** (submit, review, reopen, publish, activate, cancel) harus lewat service di `src/server/*` dengan transaksi + row lock. Jangan menimpa file/versi terbit.
+- **Approval** hanya staff non-pengunggah (LEAD/REVIEWER) atau ADMIN override tercatat. Item APPROVED harus di-reopen dulu sebelum revisi.
+- **Upload**: presigned PUT via `uploadFile()`; validasi dan attach di server. Worker mengonversi DOCX→PDF via Gotenberg. Jangan tambah `server-only` ke `src/server/storage.ts` (dipakai worker).
+- **RustFS**: AWS SDK harus `requestChecksumCalculation: 'WHEN_REQUIRED'` agar presigned PUT tidak membawa checksum body kosong.
+- **UI/forms**: `useAppForm` + field components; form schema angka memakai `z.number()`, bukan `z.coerce.number()`. Ikon hanya dari `@/components/icons`. Tanpa warna Tailwind mentah. Konfirmasi destruktif pakai `ConfirmButton`.
+- **Mutasi klien**: `apiClient`/`uploadFile` → toast → `router.refresh()`/`router.push`.
+- **Verifikasi**: `bun run typecheck && bun run lint && bun run test && bun run build`. Untuk alur domain: `bun run test:e2e` (butuh stack Docker hidup; seed akun otomatis lewat `bun run db:seed:e2e`, data demo `E2E-*` dibiarkan untuk dilihat).
+- **Jangan commit** `.env*` (kecuali contoh), `backups/`, `src/generated/prisma`, atau file upload.

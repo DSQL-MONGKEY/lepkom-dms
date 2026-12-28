@@ -1,0 +1,191 @@
+name: lepkom-dms
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  S3_ENDPOINT: http://rustfs:9000
+  GOTENBERG_URL: http://gotenberg:3000
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  rustfs-perms:
+    image: alpine:3.22
+    user: root
+    volumes:
+      - rustfs_data:/data
+      - rustfs_logs:/logs
+    command: sh -ec 'chown -R 10001:10001 /data /logs'
+    restart: 'no'
+
+  rustfs:
+    image: rustfs/rustfs:${RUSTFS_VERSION:-1.1.0}
+    restart: unless-stopped
+    depends_on:
+      rustfs-perms:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'false'
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: ${APP_URL}
+      RUSTFS_OBS_LOGGER_LEVEL: error
+      RUSTFS_OBS_LOG_DIRECTORY: /logs
+    volumes:
+      - rustfs_data:/data
+      - rustfs_logs:/logs
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health/ready']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    command:
+      - 'gotenberg'
+      - '--api-timeout=120s'
+      - '--libreoffice-auto-start=true'
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    command: ['./node_modules/.bin/prisma', 'migrate', 'deploy']
+    env_file:
+      - .env.production
+    environment:
+      <<: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_SENTRY_DISABLED: ${NEXT_PUBLIC_SENTRY_DISABLED:-true}
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      <<: *app-environment
+    expose:
+      - '3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rustfs:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    command: ['./node_modules/.bin/tsx', 'src/worker/index.ts']
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      <<: *app-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rustfs:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  backup:
+    image: rustfs/rc:latest
+    profiles: ['tools']
+    env_file:
+      - .env.production
+    volumes:
+      - ./backups:/backups
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        rc alias set local http://rustfs:9000 "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" >/dev/null
+        rc mirror --overwrite local/"$$S3_BUCKET" /backups/rustfs/latest
+
+volumes:
+  postgres_data:
+  rustfs_data:
+  rustfs_logs:
+  caddy_data:
+  caddy_config:

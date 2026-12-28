@@ -1,12 +1,10 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
+import { Button } from '@/components/ui/button';
+import { StatusPage } from '@/components/status-page';
 import { useRouter } from 'next/navigation';
-import { useEffect, useTransition } from 'react';
-import PageContainer from '@/components/layout/page-container';
-import { ErrorState } from '@/components/status-states';
+import { useEffect } from 'react';
 
-// Catches render errors in any dashboard page and keeps the sidebar and header around it.
 export default function DashboardError({
   error,
   reset
@@ -15,23 +13,31 @@ export default function DashboardError({
   reset: () => void;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    Sentry.captureException(error);
+    console.error(error);
   }, [error]);
 
-  // Refetch server components, then re-render the segment
-  const retry = () => {
-    startTransition(() => {
-      router.refresh();
-      reset();
-    });
-  };
-
   return (
-    <PageContainer>
-      <ErrorState className='py-16' digest={error.digest} onRetry={retry} retrying={isPending} />
-    </PageContainer>
+    <div className='flex flex-1 items-center justify-center p-6'>
+      <StatusPage
+        code='500'
+        title='Gagal memuat halaman'
+        description='Terjadi kesalahan saat memuat data. Coba muat ulang halaman atau kembali ke ringkasan.'
+        actions={
+          <Button
+            onClick={() => {
+              router.refresh();
+              reset();
+            }}
+          >
+            Coba lagi
+          </Button>
+        }
+        footer={
+          error.digest && <p className='text-muted-foreground text-xs'>ID error: {error.digest}</p>
+        }
+      />
+    </div>
   );
 }
