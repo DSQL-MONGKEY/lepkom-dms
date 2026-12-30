@@ -142,6 +142,21 @@ export async function requireApiUser(request: NextRequest): Promise<AuthUser> {
   return user;
 }
 
+/**
+ * Untuk navigasi browser (iframe/new tab) yang tidak bisa mengirim header Bearer:
+ * preview/download file internal mengautentikasi lewat cookie sesi refresh.
+ * Mutasi tetap wajib memakai Bearer.
+ */
+export async function requireFileAccessUser(request: NextRequest): Promise<AuthUser> {
+  const bearerUser = await authenticateRequest(request);
+  if (bearerUser) return bearerUser;
+
+  const token = request.cookies.get(REFRESH_COOKIE)?.value;
+  const session = await resolveRefreshSession(token);
+  if (!session) throw new AppError(401, 'UNAUTHORIZED', 'Sesi tidak valid atau telah berakhir');
+  return sessionUser(session);
+}
+
 export async function revokeSessionByToken(token: string | undefined) {
   if (!token) return;
   await prisma.session.updateMany({

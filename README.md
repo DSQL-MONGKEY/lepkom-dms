@@ -12,7 +12,7 @@ Document Management System untuk **Lembaga Pengembangan dan Komputerisasi (LepKo
 - **Preview PDF otomatis** — DOCX dikonversi async menjadi PDF oleh worker + Gotenberg; file asli tetap menjadi acuan resmi.
 - **Share publik** — link read-only yang dapat dipin ke versi tertentu atau selalu mengikuti versi aktif, dapat dicabut, diberi masa berlaku, dan diatur izin unduhnya.
 - **Auth internal** — undangan admin, password Argon2id, JWT akses berumur pendek di memori, sesi refresh HttpOnly yang tersimpan di database, reset password, dan pencabutan sesi.
-- **Audit log** — jejak aksi penting: publish, approval, perubahan akses, share, dan login-related actions.
+- **Audit log** — jejak aksi penting: publish, approval, perubahan akses, dan share. Tabel menampilkan 10 log terbaru per halaman dengan keyset pagination (cursor) dan index komposit agar tetap ringan saat data membesar.
 
 ## Stack
 
@@ -52,6 +52,12 @@ Buka tautan undangan yang tercetak, atur password, lalu masuk di <http://localho
 Port 3100/3101 dipakai agar tidak bertabrakan dengan dev server lain di port 3000/3001. Ubah di `docker-compose.yml`, `.env`, dan `APP_URL` bila perlu.
 
 Untuk melihat log worker: `docker compose logs -f worker`. Untuk menghentikan: `docker compose down` (tambahkan `-v` untuk menghapus seluruh data lokal).
+
+### Login cepat developer
+
+Saat `NODE_ENV=development` dan `ENABLE_DEV_LOGIN=true`, halaman `/login` menampilkan tombol **Login cepat developer**. Halaman `/dev-login` berisi daftar user aktif; klik salah satu untuk langsung masuk tanpa password. Setelah logout, pengguna development diarahkan ke `/dev-login` (production tetap ke `/login`).
+
+Fitur ini diblokir total saat `NODE_ENV=production`, walaupun flag diset `true`. Jangan aktifkan di production.
 
 ### Menjalankan tanpa Docker (opsional)
 

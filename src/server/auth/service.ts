@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@/lib/db';
-import { getEnv } from '@/lib/env';
+import { getEnv, isDevLoginEnabled } from '@/lib/env';
 import { AppError } from '@/server/errors';
 import { writeAudit } from '@/server/audit';
 import { sendInviteEmail, sendPasswordResetEmail } from '@/server/email';
@@ -35,6 +35,19 @@ function publicUser(user: {
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt
   };
+}
+
+async function issueSession(
+  user: { id: string; role: GlobalRole },
+  meta: { ip?: string | null; userAgent?: string | null }
+) {
+  const { token: refreshToken, session, expiresAt } = await createSession(user.id, meta);
+  const accessToken = await signAccessToken({
+    userId: user.id,
+    sessionId: session.id,
+    role: user.role
+  });
+  return { accessToken, refreshToken, refreshExpiresAt: expiresAt };
 }
 
 export async function login(
@@ -78,18 +91,49 @@ export async function login(
     data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() }
   });
 
-  const { token: refreshToken, session, expiresAt } = await createSession(updated.id, meta);
-  const accessToken = await signAccessToken({
-    userId: updated.id,
-    sessionId: session.id,
-    role: updated.role
+  return {
+    user: publicUser(updated),
+    ...(await issueSession(updated, meta))
+  };
+}
+
+/**
+ * Login cepat khusus development: pilih user aktif tanpa password.
+ * Mengembalikan 404 saat fitur tidak aktif agar tidak membocorkan keberadaannya di production.
+ */
+export async function devLogin(
+  userId: string,
+  meta: { ip?: string | null; userAgent?: string | null },
+  request?: Request
+) {
+  if (!isDevLoginEnabled()) {
+    throw new AppError(404, 'NOT_FOUND', 'Fitur tidak tersedia');
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.status !== 'ACTIVE') {
+    throw new AppError(404, 'NOT_FOUND', 'User aktif tidak ditemukan');
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date(), failedLoginAttempts: 0, lockedUntil: null }
   });
+
+  await writeAudit(
+    {
+      actorId: updated.id,
+      action: 'auth.dev_login',
+      entityType: 'User',
+      entityId: updated.id,
+      request
+    },
+    prisma
+  );
 
   return {
     user: publicUser(updated),
-    accessToken,
-    refreshToken,
-    refreshExpiresAt: expiresAt
+    ...(await issueSession(updated, meta))
   };
 }
 

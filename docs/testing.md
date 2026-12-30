@@ -51,6 +51,7 @@ File: `e2e/revision-flow.spec.ts` (satu test serial, ±40 detik).
 5. **Lead** mengunggah file final sebagai kandidat rilis, menekan **Merge & terbitkan v2**, memastikan node `v2` berlabel `AKTIF` dan `!1 digabung`, lalu membuat link publik mode “selalu versi aktif”.
 6. **Publik (tanpa login)** membuka link, melihat metadata versi 2, dan mendapat iframe preview PDF; tombol unduh tidak tersedia karena `allowDownload=false`.
 7. **Asisten** membuka kembali workspace dan tetap dapat melihat jejak yang sudah diterbitkan (read-only).
+8. **Lead** membuka **Jejak Audit**: halaman pertama berisi 10 baris, tombol **Berikutnya** memuat halaman 2 via cursor `after`, dan **Sebelumnya** kembali ke 10 baris teratas yang sama via cursor `before`.
 
 ## Melihat hasilnya
 
@@ -74,3 +75,7 @@ File: `e2e/revision-flow.spec.ts` (satu test serial, ±40 detik).
 | --- | --- | --- |
 | `bun run test` | Unit test Vitest (auth, validasi) | Tidak |
 | `bun run test:e2e` | Alur bisnis penuh lewat browser | Ya |
+
+## Test dev login
+
+`e2e/dev-login.spec.ts` memverifikasi alur khusus development: tombol **Login cepat developer** di `/login` → `/dev-login` → pilih user tanpa password → logout dari menu header → diarahkan kembali ke `/dev-login` → pilih user lain → masuk. Kedua test dijalankan oleh `bun run test:e2e`.

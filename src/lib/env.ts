@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canUseDevLogin } from './dev-login';
 
 const booleanString = z
   .string()
@@ -8,6 +9,7 @@ const booleanString = z
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_URL: z.string().min(1).default('http://localhost:3000'),
+  ENABLE_DEV_LOGIN: booleanString,
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET minimal 32 karakter'),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
@@ -51,4 +53,8 @@ export function getEnv(): ServerEnv {
 
 export function getMaxUploadBytes() {
   return getEnv().MAX_UPLOAD_MB * 1024 * 1024;
+}
+
+export function isDevLoginEnabled(): boolean {
+  return canUseDevLogin(getEnv());
 }

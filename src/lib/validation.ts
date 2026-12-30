@@ -6,6 +6,10 @@ const password = z
   .min(8, 'Password minimal 8 karakter')
   .max(200, 'Password terlalu panjang');
 
+export const devLoginSchema = z.object({
+  userId: z.string().min(1)
+});
+
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Password wajib diisi').max(200)

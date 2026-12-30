@@ -64,6 +64,7 @@ src/generated/prisma/     hasil generate — JANGAN diedit, tidak di-commit
 - Server Component membaca cookie refresh lewat `getServerUser()` / `requirePageUser()` / `requirePageAdmin()` di `src/server/auth/session.ts`.
 - Route handler wajib memanggil `requireApiUser(request)` (melempar `AppError(401)`), lalu cek role/akses. `runApi()` membungkus error menjadi JSON `{ error, code }`.
 - Mutasi yang mengandalkan cookie (login, refresh, logout, accept invite, reset) memanggil `assertSameOrigin(request)`. Mutasi terautentikasi lain memakai Bearer sehingga tidak rentan CSRF cookie.
+- Dev login (`/dev-login`, `POST /api/auth/dev-login`, `devLogin()`): hanya aktif bila `NODE_ENV === 'development'` **dan** `ENABLE_DEV_LOGIN=true` (`isDevLoginEnabled()` / `canUseDevLogin()`). Route + API mengembalikan 404 saat nonaktif; production selalu tertutup. Logout mengembalikan `redirectTo` (`/dev-login` saat dev aktif, selain itu `/login`) dan `logoutClient()` memakainya. Jangan pernah melonggarkan guard ini atau menambah tombol dev login tanpa kondisi server.
 - Access token hanya membuktikan sesi; **role selalu dibaca ulang dari database**, jadi perubahan role/nonaktif user berlaku langsung. Logout/revoke mengisi `Session.revokedAt`.
 - Role global: `ADMIN`, `STAFF`, `ASSISTANT`. Peran workspace: `LEAD`, `REVIEWER`, `AUDITOR`, `CONTRIBUTOR`, `VIEWER`.
 - Approval sah bila: workspace OPEN, submission masih `SUBMITTED`, bukan pengunggah, dan user `ADMIN` (override tercatat) atau STAFF dengan membership `LEAD`/`REVIEWER`.
@@ -107,6 +108,8 @@ src/generated/prisma/     hasil generate — JANGAN diedit, tidak di-commit
 - Warna lane memakai `--chart-1..5`/`--primary`; jangan hardcode warna.
 - `jsx-a11y/control-has-associated-label` dinonaktifkan per-file pada halaman yang memakai komponen Base UI dengan `render` prop karena false positive; kontrol ikon-only tetap wajib punya `aria-label`.
 - File preview/download internal: tautan ke `/api/files/[id]/preview` atau `/download` (redirect ke presigned URL). Publik: `/api/public/share/[token]/preview|download`.
+- Navigasi viewer PDF (`iframe`/tab baru) tidak mengirim Bearer; route GET `/api/files/[id]/preview` dan `/download` memakai `requireFileAccessUser()` yang menerima Bearer **atau** cookie sesi refresh. Jangan kembali memakai `requireApiUser()` di dua route itu; route mutasi tetap Bearer.
+- Audit trail (`/dashboard/audit`): 10 baris per halaman memakai keyset pagination `(createdAt DESC, id DESC)` di `src/features/audit/lib/audit-pagination.ts` + index `AuditLog_createdAt_id_idx`. Ambil `limit + 1` untuk `hasNext`, tanpa `COUNT(*)` dan tanpa `OFFSET`; jangan ganti ke offset pagination. Cursor `after` = log lebih lama, `before` = log lebih baru (query asc lalu dibalik). Cursor rusak diabaikan dan kembali ke halaman 1.
 
 ## Database & Prisma
 

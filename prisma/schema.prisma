@@ -413,5 +413,5 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId])
-  @@index([createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
 }

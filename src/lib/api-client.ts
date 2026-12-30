@@ -140,16 +140,26 @@ export async function uploadFile(file: File, purpose: UploadPurpose): Promise<st
   return init.fileId;
 }
 
-export async function logoutClient() {
+export async function logoutClient(): Promise<string> {
+  let redirectTo = '/login';
   try {
-    await fetch('/api/auth/logout', {
+    const response = await fetch('/api/auth/logout', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' }
     });
+    if (response.ok) {
+      const data = (await response.json().catch(() => null)) as { redirectTo?: string } | null;
+      if (data?.redirectTo === '/dev-login' || data?.redirectTo === '/login') {
+        redirectTo = data.redirectTo;
+      }
+    }
+  } catch {
+    // Tetap bersihkan token lokal dan arahkan ke login standar bila request gagal.
   } finally {
     clearAccessToken();
   }
+  return redirectTo;
 }
 
 export function errorMessage(error: unknown) {

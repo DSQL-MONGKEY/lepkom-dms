@@ -89,6 +89,19 @@ test('alur lengkap revisi modul: impor, workspace, submission, approval, publish
         { timeout: 60_000, intervals: [1500, 2000, 3000] }
       )
       .toBeGreaterThan(0);
+
+    // Viewer PDF dibuka lewat navigasi browser (iframe/tab) yang hanya membawa cookie sesi,
+    // bukan header Bearer. Endpoint internal harus mengembalikan redirect ke storage, bukan 401.
+    const previewHref = await page
+      .locator('a[href^="/api/files/"][href$="/preview"]')
+      .first()
+      .getAttribute('href');
+    expect(previewHref).toBeTruthy();
+    const previewResponse = await page.request.get(previewHref!, { maxRedirects: 0 });
+    expect(previewResponse.status()).toBe(302);
+    const previewPdf = await page.request.get(previewHref!);
+    expect(previewPdf.status()).toBe(200);
+    expect(previewPdf.headers()['content-type'] ?? '').toContain('pdf');
   });
 
   const moduleUrl = page.url();
@@ -255,6 +268,26 @@ test('alur lengkap revisi modul: impor, workspace, submission, approval, publish
     await expect(assistantPage.getByText('Sudah digabung').first()).toBeVisible();
     await expect(assistantPage.getByText(itemTitle).first()).toBeVisible();
     await expect(assistantPage.getByText('Commit di MR ini (1)')).toBeVisible();
+  });
+
+  await test.step('Jejak audit menampilkan 10 log per halaman dengan navigasi cursor', async () => {
+    await leadPage.goto('/dashboard/audit');
+    const rows = leadPage.locator('tbody tr');
+    await expect(rows).toHaveCount(10);
+    await expect(leadPage.getByText(/Halaman/).first()).toContainText('1');
+    const newestRowText = await rows.first().innerText();
+
+    await leadPage.getByRole('button', { name: 'Berikutnya' }).click();
+    await expect(leadPage).toHaveURL(/\/dashboard\/audit\?after=.+&page=2/);
+    await expect(leadPage.getByText(/Halaman/).first()).toContainText('2');
+    const secondPageCount = await rows.count();
+    expect(secondPageCount).toBeGreaterThan(0);
+    expect(secondPageCount).toBeLessThanOrEqual(10);
+
+    await leadPage.getByRole('button', { name: 'Sebelumnya' }).click();
+    await expect(leadPage).toHaveURL(/\/dashboard\/audit\?before=.+&page=1/);
+    await expect(rows).toHaveCount(10);
+    expect(await rows.first().innerText()).toBe(newestRowText);
   });
 
   console.log('\n================ HASIL E2E (data dibiarkan untuk dilihat) ================');

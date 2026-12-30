@@ -25,8 +25,8 @@ export function UserNav({ user }: { user: SessionUser }) {
 
   function handleLogout() {
     startTransition(async () => {
-      await logoutClient();
-      router.replace('/login');
+      const redirectTo = await logoutClient();
+      router.replace(redirectTo);
       router.refresh();
     });
   }
